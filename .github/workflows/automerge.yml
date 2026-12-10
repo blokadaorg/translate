@@ -21,13 +21,17 @@ name: Crowdin automerge
 # Secrets (provisioned per-repo by blokadaorg/ops terraform):
 #   - BLOKADA_APP_CLIENT_ID + BLOKADA_APP_PRIVATE_KEY — blokada-ci App creds.
 #
-# Safety: pull_request_target runs in the base-repo context with secret
-# access. This workflow never checks out the PR head and never executes any
-# PR-authored content; it only calls `gh` against PR metadata, which is the
-# safe way to use pull_request_target.
+# Trigger: `pull_request`, not `pull_request_target`. Since 2026-12-02 GitHub
+# blocks pull_request_target on public repos by default (every run here hit a
+# startup_failure). The Crowdin PR comes from a same-repo branch, so
+# `pull_request` still gets the App secrets; fork PRs get no secrets and are
+# skipped by the head-repo gate below anyway.
+#
+# Safety: this workflow never checks out the PR head and never executes any
+# PR-authored content; it only calls `gh` against PR metadata.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
