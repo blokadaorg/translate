@@ -147,8 +147,10 @@ jobs:
           # and GitHub refuses to rebase-merge a PR with more than ~100 commits
           # ("This branch can't be rebased", #456 had 483). Requires squash
           # merging to stay enabled in the repo settings.
+          # The empty body keeps Crowdin's `[ci skip]` out of master.
           # Tolerate a concurrent run having merged it already.
           if ! gh pr merge "$PR" --repo "$REPO" --squash --delete-branch \
+            --subject "New Crowdin updates (#$PR)" --body "" \
             --match-head-commit "$HEAD_SHA"; then
             state=$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)
             if [ "$state" = "MERGED" ]; then
