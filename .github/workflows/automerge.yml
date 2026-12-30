@@ -27,12 +27,18 @@ name: Crowdin automerge
 # `pull_request` still gets the App secrets; fork PRs get no secrets and are
 # skipped by the head-repo gate below anyway.
 #
+# Crowdin ends its commit messages with `[ci skip]`, which suppresses
+# `pull_request` runs. The hourly schedule is what lands those PRs.
+#
 # Safety: this workflow never checks out the PR head and never executes any
 # PR-authored content; it only calls `gh` against PR metadata.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,14 +47,15 @@ permissions:
 # firing `synchronize` each time. Collapse overlapping runs to one per PR so
 # we don't get duplicate approvals or a merge step racing an already-merged PR.
 concurrency:
-  group: crowdin-automerge-${{ github.event.pull_request.number }}
+  group: crowdin-automerge-${{ github.event.pull_request.head.label || 'blokadaorg:translations' }}
   cancel-in-progress: true
 
 jobs:
   automerge:
     if: >-
-      github.event.pull_request.head.ref == 'translations' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.ref == 'translations' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/create-github-app-token@v3
@@ -62,19 +69,29 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          state=$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)
-          echo "PR state: $state"
-          echo "state=$state" >> "$GITHUB_OUTPUT"
+          # `head=owner:branch` matches only the same-repo branch, never a fork.
+          pr=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:translations" \
+            --jq '.[0] // empty | "\(.number) \(.head.sha)"')
+          if [ -z "$pr" ]; then
+            echo "No open Crowdin PR."
+            exit 0
+          fi
+          echo "Open Crowdin PR: $pr"
+          {
+            echo "state=OPEN"
+            echo "number=${pr% *}"
+            echo "sha=${pr#* }"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Verify every changed file is under build/
         if: steps.pr.outputs.state == 'OPEN'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ steps.pr.outputs.number }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -110,7 +127,7 @@ jobs:
         if: steps.pr.outputs.state == 'OPEN'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ steps.pr.outputs.number }}
           REPO: ${{ github.repository }}
         run: |
           gh pr review "$PR" --repo "$REPO" \
@@ -120,8 +137,9 @@ jobs:
       - name: Squash-merge
         if: steps.pr.outputs.state == 'OPEN'
         env:
+          HEAD_SHA: ${{ steps.pr.outputs.sha }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ steps.pr.outputs.number }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -130,7 +148,8 @@ jobs:
           # ("This branch can't be rebased", #456 had 483). Requires squash
           # merging to stay enabled in the repo settings.
           # Tolerate a concurrent run having merged it already.
-          if ! gh pr merge "$PR" --repo "$REPO" --squash --delete-branch; then
+          if ! gh pr merge "$PR" --repo "$REPO" --squash --delete-branch \
+            --match-head-commit "$HEAD_SHA"; then
             state=$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)
             if [ "$state" = "MERGED" ]; then
               echo "PR already merged by a concurrent run; nothing to do."
