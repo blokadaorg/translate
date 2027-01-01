@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notification_on_text">Notifikationer</string>
-    <string name="notification_on_description">När du är på kommer Blokada att visa en avisering varje gång något blockeras. Observera att detta inte är samma som VPN-aviseringen vissa enheter visar, och som inte kan stängas av.&lt;br/&gt;Du kan konfigurera vilka aviseringar som ska visas med inställningarna nedan.</string>
+    <string name="notification_on_description">När funktionen är aktiverad visar Blokada en avisering varje gång något blockeras. Det är en annan avisering än den VPN-avisering som vissa enheter visar och som inte kan stängas av.&lt;br/&gt;Du kan konfigurera vilka aviseringar som ska visas i inställningarna nedan.</string>
     <!-- Title of the notification that shows up every time something is blocked. -->
     <string name="notification_blocked_title">Blockerad</string>
     <!-- Content of the notification that shows up every time something is blocked. Parameter: blocked host name. -->
@@ -17,7 +17,7 @@
     <string name="notification_keepalive_text">Håll vaken</string>
     <string name="notification_keepalive_description">Aktivera den här växeln om du upplever problem med att appen är aktiv i bakgrunden. Blokada kommer att aktivera en permanent avisering för att förhindra systemet från att döda det; du kan dölja det genom att välja Meddelanden ovan och det Inställningar.</string>
     <!-- The blocked counter, displayed in the Keep Alive notification. -->
-    <string name="notification_keepalive_title_new">Behåll Alive (tryck för att dölja)</string>
+    <string name="notification_keepalive_title_new">Håll vaken (tryck för att dölja)</string>
     <string name="notification_keepalive_text_new">Android kräver att visa en avisering för att hålla appen igång, men du är fri att inaktivera det i systeminställningar.</string>
     <!-- The blocked counter, displayed in the Keep Alive notification. Parameter: blocked counter. -->
     <string name="notification_keepalive_title">%d blockerade</string>
